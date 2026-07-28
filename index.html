@@ -185,8 +185,21 @@ input[type=text]:focus,textarea:focus{outline:3px solid var(--zluta);border-colo
 .kresba{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .kresba path,.kresba line{fill:none;stroke:var(--modra);stroke-width:6;stroke-linecap:round;stroke-linejoin:round}
 
-/* otázka */
-.otazka-blok{background:var(--bila);border-radius:16px;padding:24px;border:4px solid var(--asfalt)}
+/* otázka s výběrem odpovědi */
+.volby{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:14px;padding:24px}
+.volba{
+  display:flex;gap:14px;align-items:center;text-align:left;
+  background:var(--bila);border:4px solid var(--asfalt);border-radius:14px;
+  padding:14px 18px;font-size:19px;font-weight:600;color:var(--asfalt);cursor:pointer;
+}
+.volba:hover{background:#fff6d6}
+.volba .pismeno{
+  flex:none;width:44px;height:44px;border-radius:50%;background:var(--zluta);
+  display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800;
+}
+.volba.zvyraznena{border-color:var(--zelena);background:#dcf5e9}
+.volba.zvyraznena .pismeno{background:var(--zelena);color:var(--bila)}
+.volba.spatna{border-color:var(--cervena)}
 
 /* diplom */
 .prukaz{
@@ -305,7 +318,6 @@ input[type=text]:focus,textarea:focus{outline:3px solid var(--zluta);border-colo
     <div class="prukaz-radek"><span class="prukaz-popisek">Jméno držitele</span><span class="prukaz-hodnota" id="d-jmeno"></span></div>
     <div class="prukaz-radek"><span class="prukaz-popisek">Kurz</span><span class="prukaz-hodnota">Autoškola pro kurzor, Informatika 4. třída</span></div>
     <div class="prukaz-radek"><span class="prukaz-popisek">Zvládnuté zkoušky</span><span class="prukaz-hodnota">pohyb &middot; klik &middot; dvojklik &middot; tažení</span></div>
-    <div class="prukaz-radek"><span class="prukaz-popisek">Datum vydání</span><span class="prukaz-hodnota" id="d-datum"></span></div>
     <div class="prukaz-paticka">
       <div style="font-size:15px;color:var(--asfalt-svetly)">Platí na všech školních počítačích.</div>
       <div class="prukaz-podpis">Mgr. Helena Gřivová</div>
@@ -450,9 +462,15 @@ const HRA = {
           zadani:"Na tenhle knoflík stačí JEDEN klik, dvojklik ho rozbije. Klikni jednou.",
           napoveda:"Klikni jednou a počkej.",
           popisek:"Nezmáčkni dvakrát", styl:"knoflik" },
-        { id:"m3u5", typ:"otazka",
-          zadani:"Jak poznáš správný dvojklik?",
-          vysvetleni:"Dvojklik jsou dvě rychlá kliknutí za sebou, kurzor se mezi nimi skoro nehne." }
+        { id:"m3u5", typ:"volba",
+          zadani:"Poslední otázka: jak poznáš správný dvojklik?",
+          napoveda:"Vzpomeň si, co jsi před chvílí dělal(a) s krabicí a se složkou.",
+          vysvetleni:"Dvojklik jsou dvě rychlá kliknutí za sebou, kurzor se mezi nimi skoro nehne.",
+          moznosti:[
+            {text:"Dvě rychlá kliknutí za sebou a ruka se mezi nimi skoro nehne.", cil:true},
+            {text:"Dvě kliknutí s dlouhou pauzou, mezitím myš popojede jinam."},
+            {text:"Jedno kliknutí, které musím hodně dlouho držet stisknuté."}
+          ] }
       ]
     },
 
@@ -635,7 +653,7 @@ function vykresliHub(){
 function sestavZaverecnou(){
   let vybrane = [];
   HRA.mise.forEach(m => {
-    const kandidati = m.ulohy.filter(u => u.typ !== "otazka");
+    const kandidati = m.ulohy.filter(u => u.typ !== "volba");
     vybrane = vybrane.concat(zamichej(kandidati).slice(0,2));
   });
   return Object.assign({}, HRA.zaverecna, { ulohy: vybrane });
@@ -1030,35 +1048,43 @@ STAVITELE.dvojklik = function(u, plocha){
   nastavUklid(zrusCekani);
 };
 
-/* ----- 3c. psaná odpověď ----- */
-STAVITELE.otazka = function(u, plocha){
-  plocha.style.height = "auto";
-  const blok = document.createElement("div");
-  blok.className = "otazka-blok";
-  blok.innerHTML =
-    '<p style="font-size:19px">Napiš vlastními slovy krátkou odpověď. Nic se nehodnotí, jde o to si to promyslet.</p>';
-  const ta = document.createElement("textarea");
-  ta.setAttribute("aria-label", u.zadani);
-  ta.placeholder = "Sem napiš svou odpověď.";
-  blok.appendChild(ta);
-  const b = document.createElement("button");
-  b.className = "hlavni";
-  b.style.marginTop = "12px";
-  b.textContent = "Odeslat odpověď";
-  blok.appendChild(b);
-  plocha.appendChild(blok);
+/* ----- 3c. otázka s výběrem odpovědi ----- */
+STAVITELE.volba = function(u, plocha){
+  const obal = document.createElement("div");
+  obal.className = "volby";
+  plocha.appendChild(obal);
 
-  b.addEventListener("click", () => {
-    if(ta.value.trim().length < 2){
-      hlaska("Napiš aspoň pár slov.", "info");
-      return;
-    }
-    b.disabled = true;
-    ta.disabled = true;
-    splneno("Díky za odpověď. " + u.vysvetleni);
+  const seznam = zamichej(u.moznosti);
+  const pismena = ["a","b","c","d"];
+  let hotovo = false;
+
+  seznam.forEach((def, i) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "volba";
+    b.innerHTML = '<span class="pismeno"></span><span></span>';
+    b.firstChild.textContent = pismena[i];
+    b.lastChild.textContent = def.text;
+
+    b.addEventListener("click", () => {
+      if(hotovo) return;
+      if(def.cil){
+        hotovo = true;
+        b.classList.add("zvyraznena");
+        splneno("Přesně tak. " + u.vysvetleni);
+        return;
+      }
+      b.classList.add("spatna");
+      chyba(u.napoveda || "Zkus jinou odpověď.");
+      if(stav.chyby >= 2){
+        const spravna = obal.children[seznam.findIndex(x => x.cil)];
+        if(spravna) spravna.classList.add("zvyraznena");
+        hlaska("Správně je odpověď " + pismena[seznam.findIndex(x => x.cil)] + ". " + u.vysvetleni, "info");
+      }
+    });
+
+    obal.appendChild(b);
   });
-
-  nastavUklid(() => { plocha.style.height = ""; });
 };
 
 /* ----- 4a. tažení předmětu do boxu ----- */
@@ -1334,8 +1360,6 @@ STAVITELE.srovnani = function(u, plocha){
    =================================================================== */
 function ukazDiplom(){
   $("d-jmeno").textContent = stav.jmeno;
-  const dnes = new Date();
-  $("d-datum").textContent = dnes.getDate() + ". " + (dnes.getMonth()+1) + ". " + dnes.getFullYear();
   ukazObrazovku("obr-diplom");
 }
 
