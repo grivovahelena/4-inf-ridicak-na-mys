@@ -466,7 +466,7 @@ const HRA = {
         { id:"m4u1", typ:"tahBox",
           zadani:"Přetáhni kužel ze startu do vyznačeného boxu.",
           napoveda:"Tlačítko pusť až přesně v boxu.",
-          predmet:{ikona:"🚧", x:18, y:50},
+          predmet:{tvar:"kuzel", x:18, y:50},
           box:{x:73, y:50, w:150, h:150, popis:"sem patří kužel"} },
         { id:"m4u2", typ:"tahCara",
           zadani:"Nakresli tažením jednu rovnou čáru z bodu A do bodu B.",
@@ -782,7 +782,11 @@ const TVARY = {
     '<path d="M64 24 L78 38" stroke="#2f3640" stroke-width="5"/>'),
   lupa: (v) => svgObal(v,
     '<circle cx="42" cy="42" r="26" fill="#e3f0fb" stroke="#2f3640" stroke-width="7"/>' +
-    '<path d="M62 62 L88 88" stroke="#2f3640" stroke-width="10" stroke-linecap="round"/>')
+    '<path d="M62 62 L88 88" stroke="#2f3640" stroke-width="10" stroke-linecap="round"/>'),
+  kuzel: (v) => svgObal(v,
+    '<path d="M50 8 L72 84 L28 84 Z" fill="#f2661f" stroke="#2f3640" stroke-width="4" stroke-linejoin="round"/>' +
+    '<path d="M38 50 L62 50" stroke="#ffffff" stroke-width="10"/>' +
+    '<rect x="16" y="84" width="68" height="12" rx="4" fill="#2f3640"/>')
 };
 
 /* ===================================================================
@@ -973,11 +977,10 @@ STAVITELE.dvojklik = function(u, plocha){
   plocha.appendChild(obal);
 
   const seznam = u.bezMichani ? u.polozky.slice() : zamichej(u.polozky);
-  let prvni = null, cekani = 0, hotovo = false;
+  let posledni = null, cekani = 0, hotovo = false;
 
-  function resetPrvni(){
+  function zrusCekani(){
     if(cekani){ clearTimeout(cekani); cekani = 0; }
-    prvni = null;
   }
 
   seznam.forEach(def => {
@@ -989,41 +992,42 @@ STAVITELE.dvojklik = function(u, plocha){
     p.textContent = def.popis;
     b.appendChild(p);
 
-    b.addEventListener("pointerdown", (e) => {
+    // úspěch řeší nativní dblclick prohlížeče, vlastní měření jen vybírá chybovou hlášku
+    b.addEventListener("dblclick", () => {
       if(hotovo) return;
-      const ted = performance.now();
+      zrusCekani();
+      if(!def.cil){ chyba(HRA.hlasky.jinaPolozka); return; }
+      hotovo = true;
+      posledni = null;
+      b.classList.add("otevrena");
+      if(def.otevrena) b.querySelector(".ikona-emoji").textContent = def.otevrena;
+      splneno("Otevřeno! Dvojklik se povedl.");
+    });
 
+    b.addEventListener("click", (e) => {
+      if(hotovo) return;
+      zrusCekani();
       if(!def.cil){
-        resetPrvni();
+        posledni = null;
         chyba(HRA.hlasky.jinaPolozka);
         return;
       }
-
-      if(prvni && ted - prvni.cas <= HRA.limitDvojkliku){
-        const posun = vzdalenost(e.clientX, e.clientY, prvni.x, prvni.y);
-        resetPrvni();
-        if(posun > HRA.tolerancePohybu){
-          chyba(HRA.hlasky.pohnutaRuka);
-          return;
-        }
-        hotovo = true;
-        b.classList.add("otevrena");
-        if(def.otevrena) b.querySelector(".ikona-emoji").textContent = def.otevrena;
-        splneno("Otevřeno! Dvojklik se povedl.");
-        return;
-      }
-
-      prvni = { cas: ted, x: e.clientX, y: e.clientY };
+      const ted = performance.now();
+      const rychly = posledni && ted - posledni.cas <= HRA.limitDvojkliku;
+      const posun = posledni ? vzdalenost(e.clientX, e.clientY, posledni.x, posledni.y) : 0;
+      posledni = { cas: ted, x: e.clientX, y: e.clientY };
       cekani = setTimeout(() => {
-        prvni = null;
-        if(!hotovo) chyba(HRA.hlasky.jenJedenKlik);
-      }, HRA.limitDvojkliku + 200);
+        cekani = 0;
+        posledni = null;
+        if(hotovo) return;
+        chyba(rychly && posun > HRA.tolerancePohybu ? HRA.hlasky.pohnutaRuka : HRA.hlasky.jenJedenKlik);
+      }, HRA.limitDvojkliku);
     });
 
     obal.appendChild(b);
   });
 
-  nastavUklid(resetPrvni);
+  nastavUklid(zrusCekani);
 };
 
 /* ----- 3c. psaná odpověď ----- */
@@ -1072,7 +1076,7 @@ STAVITELE.tahBox = function(u, plocha){
   kuzel.className = "tahatko";
   kuzel.style.left = u.predmet.x + "%";
   kuzel.style.top = u.predmet.y + "%";
-  kuzel.innerHTML = '<span class="ikona-emoji">' + u.predmet.ikona + '</span>';
+  kuzel.innerHTML = TVARY[u.predmet.tvar](96);
   plocha.appendChild(kuzel);
 
   let tahne = false, hotovo = false;
@@ -1291,31 +1295,26 @@ STAVITELE.srovnani = function(u, plocha){
   obal.appendChild(tabule);
 
   let faze = 1;            // 1 = čeká se jeden klik, 2 = čeká se dvojklik
-  let prvni = null, cekani = 0, hotovo = false;
+  let cekani = 0, hotovo = false;
 
-  b.addEventListener("pointerdown", (e) => {
+  b.addEventListener("dblclick", () => {
     if(hotovo) return;
-    const ted = performance.now();
-
-    if(prvni && ted - prvni.cas <= HRA.limitDvojkliku &&
-       vzdalenost(e.clientX, e.clientY, prvni.x, prvni.y) <= HRA.tolerancePohybu){
-      clearTimeout(cekani);
-      prvni = null;
-      b.classList.remove("zvyraznena");
-      b.classList.add("otevrena");
-      tabule.textContent = HRA.hlasky.dvaKlikyVysvetleni;
-      if(faze === 2){
-        hotovo = true;
-        splneno("Jeden klik vybírá, dva kliky otevírají. Přesně tak to je.");
-      }else{
-        hlaska("Tohle byl dvojklik. Nejdřív ale zkus jeden samotný klik.", "info");
-      }
-      return;
+    clearTimeout(cekani);
+    b.classList.remove("zvyraznena");
+    b.classList.add("otevrena");
+    tabule.textContent = HRA.hlasky.dvaKlikyVysvetleni;
+    if(faze === 2){
+      hotovo = true;
+      splneno("Jeden klik vybírá, dva kliky otevírají. Přesně tak to je.");
+    }else{
+      hlaska("Tohle byl dvojklik. Nejdřív ale zkus jeden samotný klik.", "info");
     }
+  });
 
-    prvni = { cas: ted, x: e.clientX, y: e.clientY };
+  b.addEventListener("click", () => {
+    if(hotovo) return;
+    clearTimeout(cekani);
     cekani = setTimeout(() => {
-      prvni = null;
       if(hotovo) return;
       b.classList.remove("otevrena");
       b.classList.add("zvyraznena");
@@ -1324,7 +1323,7 @@ STAVITELE.srovnani = function(u, plocha){
         faze = 2;
         hlaska("Vidíš rozdíl? Teď na krabici klikni dvakrát rychle za sebou.", "info");
       }
-    }, HRA.limitDvojkliku + 120);
+    }, HRA.limitDvojkliku);
   });
 
   nastavUklid(() => clearTimeout(cekani));
