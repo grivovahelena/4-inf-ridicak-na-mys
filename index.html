@@ -349,7 +349,7 @@ const HRA = {
   rocnik: "4. třída",
   drzeniNaTerci: 400,      // ms, jak dlouho musí kurzor zůstat v terči
   limitDvojkliku: 500,     // ms mezi dvěma kliky dvojkliku
-  tolerancePohybu: 14,     // px, o kolik se smí kurzor mezi kliky pohnout
+  tolerancePohybu: 40,     // px, o kolik se smí kurzor mezi kliky pohnout (dětská ruka je přísnější než Windows)
 
   mise: [
     {
@@ -1010,16 +1010,21 @@ STAVITELE.dvojklik = function(u, plocha){
     p.textContent = def.popis;
     b.appendChild(p);
 
-    // úspěch řeší nativní dblclick prohlížeče, vlastní měření jen vybírá chybovou hlášku
-    b.addEventListener("dblclick", () => {
-      if(hotovo) return;
-      zrusCekani();
-      if(!def.cil){ chyba(HRA.hlasky.jinaPolozka); return; }
+    function otevri(){
       hotovo = true;
       posledni = null;
+      zrusCekani();
       b.classList.add("otevrena");
       if(def.otevrena) b.querySelector(".ikona-emoji").textContent = def.otevrena;
       splneno("Otevřeno! Dvojklik se povedl.");
+    }
+
+    // dvě cesty k úspěchu: dblclick prohlížeče, nebo vlastní měření s větší tolerancí,
+    // protože Windows uzná dvojklik jen při posunu do 4 px a to dětská ruka často nedá
+    b.addEventListener("dblclick", () => {
+      if(hotovo) return;
+      if(!def.cil){ zrusCekani(); chyba(HRA.hlasky.jinaPolozka); return; }
+      otevri();
     });
 
     b.addEventListener("click", (e) => {
@@ -1033,12 +1038,13 @@ STAVITELE.dvojklik = function(u, plocha){
       const ted = performance.now();
       const rychly = posledni && ted - posledni.cas <= HRA.limitDvojkliku;
       const posun = posledni ? vzdalenost(e.clientX, e.clientY, posledni.x, posledni.y) : 0;
+      if(rychly && posun <= HRA.tolerancePohybu){ otevri(); return; }
       posledni = { cas: ted, x: e.clientX, y: e.clientY };
       cekani = setTimeout(() => {
         cekani = 0;
         posledni = null;
         if(hotovo) return;
-        chyba(rychly && posun > HRA.tolerancePohybu ? HRA.hlasky.pohnutaRuka : HRA.hlasky.jenJedenKlik);
+        chyba(rychly ? HRA.hlasky.pohnutaRuka : HRA.hlasky.jenJedenKlik);
       }, HRA.limitDvojkliku);
     });
 
@@ -1321,11 +1327,11 @@ STAVITELE.srovnani = function(u, plocha){
   obal.appendChild(tabule);
 
   let faze = 1;            // 1 = čeká se jeden klik, 2 = čeká se dvojklik
-  let cekani = 0, hotovo = false;
+  let cekani = 0, hotovo = false, posledni = null;
 
-  b.addEventListener("dblclick", () => {
-    if(hotovo) return;
+  function dvojklik(){
     clearTimeout(cekani);
+    posledni = null;
     b.classList.remove("zvyraznena");
     b.classList.add("otevrena");
     tabule.textContent = HRA.hlasky.dvaKlikyVysvetleni;
@@ -1335,12 +1341,25 @@ STAVITELE.srovnani = function(u, plocha){
     }else{
       hlaska("Tohle byl dvojklik. Nejdřív ale zkus jeden samotný klik.", "info");
     }
+  }
+
+  b.addEventListener("dblclick", () => {
+    if(hotovo) return;
+    dvojklik();
   });
 
-  b.addEventListener("click", () => {
+  b.addEventListener("click", (e) => {
     if(hotovo) return;
     clearTimeout(cekani);
+    const ted = performance.now();
+    if(posledni && ted - posledni.cas <= HRA.limitDvojkliku &&
+       vzdalenost(e.clientX, e.clientY, posledni.x, posledni.y) <= HRA.tolerancePohybu){
+      dvojklik();
+      return;
+    }
+    posledni = { cas: ted, x: e.clientX, y: e.clientY };
     cekani = setTimeout(() => {
+      posledni = null;
       if(hotovo) return;
       b.classList.remove("otevrena");
       b.classList.add("zvyraznena");
