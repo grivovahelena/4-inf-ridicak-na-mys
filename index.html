@@ -1,0 +1,1406 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Myší licence: Autoškola pro kurzor</title>
+<style>
+:root{
+  --asfalt:#2f3640;
+  --asfalt-svetly:#4a5460;
+  --zluta:#f9ca24;
+  --krem:#f4f1ea;
+  --bila:#ffffff;
+  --zelena:#22a06b;
+  --cervena:#e03131;
+  --modra:#1971c2;
+  --seda:#8b95a1;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  font-family:system-ui,"Segoe UI",Verdana,sans-serif;
+  background:var(--krem);
+  color:var(--asfalt);
+  font-size:18px;
+  line-height:1.5;
+  min-height:100vh;
+}
+#app{max-width:960px;margin:0 auto;padding:16px}
+.obrazovka{display:none}
+.obrazovka.aktivni{display:block}
+
+/* ---------- společné prvky ---------- */
+h1{font-size:32px;line-height:1.2;margin-bottom:8px}
+h2{font-size:26px;line-height:1.2;margin-bottom:8px}
+p{margin-bottom:12px}
+button{
+  font-family:inherit;font-size:19px;font-weight:600;
+  padding:14px 26px;min-height:52px;
+  border:none;border-radius:10px;cursor:pointer;
+  background:var(--asfalt);color:var(--bila);
+}
+button:hover{background:var(--asfalt-svetly)}
+button.hlavni{background:var(--zluta);color:var(--asfalt)}
+button.hlavni:hover{background:#ffd83d}
+button.male{font-size:16px;padding:10px 18px;min-height:44px}
+button.tise{background:transparent;color:var(--asfalt-svetly);text-decoration:underline;padding:10px 12px}
+button.tise:hover{background:rgba(0,0,0,.06)}
+input[type=text],textarea{
+  font-family:inherit;font-size:19px;padding:12px 14px;
+  border:2px solid var(--seda);border-radius:10px;width:100%;max-width:420px;
+  background:var(--bila);color:var(--asfalt);
+}
+textarea{max-width:100%;min-height:90px;resize:vertical}
+input[type=text]:focus,textarea:focus{outline:3px solid var(--zluta);border-color:var(--asfalt)}
+
+.karta{background:var(--bila);border-radius:16px;padding:24px;box-shadow:0 2px 10px rgba(47,54,64,.12)}
+.pruh-silnice{
+  height:14px;border-radius:7px;background:var(--asfalt);
+  background-image:repeating-linear-gradient(90deg,var(--zluta) 0 34px,transparent 34px 68px);
+  background-position:center;background-size:68px 4px;background-repeat:repeat-x;
+  margin:18px 0;
+}
+
+/* ---------- úvod ---------- */
+.uvod-znak{
+  width:120px;height:120px;margin:0 auto 16px;border-radius:50%;
+  background:var(--zluta);border:8px solid var(--asfalt);
+  display:flex;align-items:center;justify-content:center;font-size:56px;
+}
+.podpis{color:var(--asfalt-svetly);font-size:16px;margin-top:18px}
+.upozorneni{
+  background:#fff6d6;border-left:6px solid var(--zluta);
+  padding:12px 16px;border-radius:8px;font-size:16px;margin:16px 0;
+}
+
+/* ---------- hub / mapa zkoušek ---------- */
+.hlavicka{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:16px}
+.ridicak-pas{
+  background:var(--asfalt);color:var(--bila);border-radius:12px;
+  padding:12px 18px;display:flex;flex-wrap:wrap;gap:14px;align-items:center;font-size:16px;
+}
+.razitka{display:flex;gap:8px}
+.razitko{
+  width:38px;height:38px;border-radius:50%;border:3px dashed var(--seda);
+  display:flex;align-items:center;justify-content:center;font-size:18px;color:var(--seda);
+}
+.razitko.ziskane{border:3px solid var(--zelena);background:var(--zelena);color:var(--bila);border-style:solid}
+.mise-seznam{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));margin-top:18px}
+.mise-dlazdice{
+  background:var(--bila);border-radius:14px;padding:20px;text-align:left;
+  border:3px solid transparent;box-shadow:0 2px 8px rgba(47,54,64,.12);
+  display:flex;flex-direction:column;gap:6px;min-height:150px;cursor:pointer;color:var(--asfalt);
+}
+.mise-dlazdice:hover{border-color:var(--zluta);background:var(--bila)}
+.mise-dlazdice[disabled]{opacity:.5;cursor:not-allowed}
+.mise-dlazdice[disabled]:hover{border-color:transparent}
+.mise-dlazdice.hotova{border-color:var(--zelena)}
+.mise-cislo{font-size:14px;letter-spacing:.08em;text-transform:uppercase;color:var(--asfalt-svetly);font-weight:700}
+.mise-nazev{font-size:22px;font-weight:700;line-height:1.2}
+.mise-popis{font-size:16px;font-weight:400;color:var(--asfalt-svetly)}
+.mise-stav{margin-top:auto;font-size:16px;font-weight:700}
+
+/* ---------- mise ---------- */
+.mise-hlava{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:10px}
+.kroky{display:flex;gap:6px}
+.krok{width:26px;height:8px;border-radius:4px;background:var(--seda)}
+.krok.hotovy{background:var(--zelena)}
+.krok.aktivni{background:var(--zluta)}
+.zadani{
+  background:var(--asfalt);color:var(--bila);border-radius:12px;
+  padding:16px 20px;font-size:20px;font-weight:600;margin-bottom:12px;
+}
+.plocha{
+  position:relative;width:100%;height:460px;
+  background:var(--bila);border-radius:16px;
+  border:4px solid var(--asfalt);overflow:hidden;
+  touch-action:none;user-select:none;
+}
+.plocha.pruhy{
+  background-image:repeating-linear-gradient(45deg,rgba(47,54,64,.04) 0 18px,transparent 18px 36px);
+}
+.hlaska{
+  min-height:60px;margin-top:12px;padding:14px 18px;border-radius:12px;
+  font-size:18px;font-weight:600;background:#eceff3;color:var(--asfalt-svetly);
+}
+.hlaska.spravne{background:#dcf5e9;color:#12683f}
+.hlaska.chyba{background:#fdeaea;color:#a12727}
+.hlaska.info{background:#e3f0fb;color:#14538f}
+
+/* terče pro najíždění */
+.terc{
+  position:absolute;transform:translate(-50%,-50%);
+  border-radius:50%;background:var(--krem);border:4px solid var(--asfalt);
+  display:flex;align-items:center;justify-content:center;
+  font-weight:800;color:var(--asfalt);
+}
+.terc svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.terc .prsten{fill:none;stroke:var(--zelena);stroke-width:8;stroke-linecap:round}
+.terc .stred{position:relative;font-size:20px}
+.terc.hotovy{background:var(--zelena);border-color:#12683f;color:var(--bila)}
+
+/* dopravní značky a ikony */
+.polozky{
+  position:absolute;inset:0;display:flex;flex-wrap:wrap;
+  align-items:center;justify-content:center;gap:22px;padding:22px;
+}
+.polozka{
+  background:none;border:4px solid transparent;border-radius:14px;padding:10px;
+  cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;
+  min-width:44px;min-height:44px;color:var(--asfalt);font-size:15px;font-weight:600;
+}
+.polozka:hover{background:rgba(249,202,36,.22)}
+.polozka.zvyraznena{border-color:var(--zelena);background:#dcf5e9}
+.polozka.spatna{border-color:var(--cervena)}
+.polozka.otevrena{border-color:var(--zelena);background:#dcf5e9}
+.polozka svg{display:block}
+.ikona-emoji{font-size:64px;line-height:1}
+.tlacitko-start{
+  background:var(--zelena);color:var(--bila);font-size:26px;padding:22px 54px;border-radius:14px;
+}
+.tlacitko-knoflik{
+  background:var(--cervena);color:var(--bila);font-size:22px;padding:20px 40px;border-radius:50px;
+}
+
+/* tažení */
+.tahatko{
+  position:absolute;transform:translate(-50%,-50%);cursor:grab;
+  display:flex;align-items:center;justify-content:center;
+}
+.tahatko.tazeno{cursor:grabbing}
+.cilovy-box{
+  position:absolute;transform:translate(-50%,-50%);
+  border:5px dashed var(--modra);border-radius:14px;background:rgba(25,113,194,.08);
+  display:flex;align-items:flex-end;justify-content:center;
+  color:var(--modra);font-weight:700;font-size:15px;padding-bottom:6px;
+}
+.cilovy-box.trefeno{border-style:solid;border-color:var(--zelena);background:#dcf5e9;color:#12683f}
+.bod{
+  position:absolute;transform:translate(-50%,-50%);width:52px;height:52px;border-radius:50%;
+  background:var(--bila);border:5px solid var(--modra);color:var(--modra);
+  display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px;
+}
+.bod.start{border-color:var(--asfalt);background:var(--zluta);color:var(--asfalt);width:64px;height:64px;font-size:15px}
+.bod.projety{border-color:var(--zelena);background:var(--zelena);color:var(--bila)}
+.kresba{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.kresba path,.kresba line{fill:none;stroke:var(--modra);stroke-width:6;stroke-linecap:round;stroke-linejoin:round}
+
+/* otázka */
+.otazka-blok{background:var(--bila);border-radius:16px;padding:24px;border:4px solid var(--asfalt)}
+
+/* diplom */
+.prukaz{
+  background:var(--bila);border:6px solid var(--asfalt);border-radius:18px;
+  padding:28px;max-width:640px;margin:0 auto;position:relative;
+}
+.prukaz-hlava{
+  display:flex;justify-content:space-between;align-items:flex-start;gap:16px;
+  border-bottom:4px solid var(--zluta);padding-bottom:14px;margin-bottom:18px;
+}
+.prukaz-titul{font-size:24px;font-weight:800;letter-spacing:.03em;line-height:1.2}
+.prukaz-podtitul{font-size:16px;color:var(--asfalt-svetly)}
+.prukaz-foto{
+  width:88px;height:110px;border:4px solid var(--asfalt);border-radius:8px;
+  background:var(--zluta);display:flex;align-items:center;justify-content:center;font-size:44px;flex:none;
+}
+.prukaz-radek{display:flex;gap:10px;padding:8px 0;border-bottom:1px dashed var(--seda);font-size:17px}
+.prukaz-popisek{width:150px;flex:none;color:var(--asfalt-svetly);font-weight:600}
+.prukaz-hodnota{font-weight:700}
+.prukaz-paticka{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-top:22px}
+.prukaz-podpis{text-align:center;border-top:2px solid var(--asfalt);padding-top:6px;font-size:15px;min-width:230px}
+
+@media print{
+  body{background:#fff}
+  #app{max-width:none;padding:0}
+  .netisknout{display:none !important}
+  .prukaz{box-shadow:none;margin:0;max-width:none}
+}
+@media (max-width:640px){
+  h1{font-size:26px}
+  .plocha{height:420px}
+  .zadani{font-size:18px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+<!-- ======================= ÚVOD ======================= -->
+<section id="obr-uvod" class="obrazovka aktivni">
+  <div class="karta" style="text-align:center">
+    <div class="uvod-znak">🖱️</div>
+    <h1>Myší licence</h1>
+    <p style="font-size:21px;font-weight:600">Autoškola pro kurzor</p>
+    <div class="pruh-silnice"></div>
+    <p>Vítej v Autoškole pro kurzor! Než dostaneš řidičák na myš, čekají tě 4 zkoušky: pohyb, klik, dvojklik a tažení. Napiš svoje jméno a vyrážíme na zkušební okruh.</p>
+    <div class="upozorneni">Hraje se s myší na počítači. Na tabletu bez myši první zkouška nepůjde.</div>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center;align-items:center;margin-top:8px">
+      <input type="text" id="vstup-jmeno" placeholder="Tvoje jméno" maxlength="30" autocomplete="off">
+      <button class="hlavni" id="btn-start">Vyrazit na okruh</button>
+    </div>
+    <div class="hlaska" id="hlaska-uvod" style="display:none"></div>
+    <p class="podpis">Autor: Mgr. Helena Gřivová<br>Informatika, 4. třída</p>
+  </div>
+</section>
+
+<!-- ======================= HUB ======================= -->
+<section id="obr-hub" class="obrazovka">
+  <div class="hlavicka">
+    <h1 style="margin:0">Zkušební okruh</h1>
+    <button class="tise male" id="btn-znovu">Začít znovu</button>
+  </div>
+  <div class="ridicak-pas">
+    <span>Žák: <strong id="hub-jmeno"></strong></span>
+    <span>Razítka:</span>
+    <span class="razitka" id="hub-razitka"></span>
+  </div>
+  <div class="mise-seznam" id="hub-mise"></div>
+</section>
+
+<!-- ======================= MISE ======================= -->
+<section id="obr-mise" class="obrazovka">
+  <div class="mise-hlava">
+    <h2 id="mise-nazev" style="margin:0"></h2>
+    <div style="display:flex;gap:12px;align-items:center">
+      <div class="kroky" id="mise-kroky"></div>
+      <button class="tise male" id="btn-zpet">Zpět na okruh</button>
+    </div>
+  </div>
+  <div id="mise-uvod-blok" class="karta" style="margin-bottom:14px">
+    <p id="mise-uvod-text" style="font-size:20px;margin:0 0 14px"></p>
+    <button class="hlavni" id="btn-mise-start">Začínáme</button>
+  </div>
+  <div id="mise-hra" style="display:none">
+    <div class="zadani" id="mise-zadani"></div>
+    <div class="plocha pruhy" id="plocha"></div>
+    <div class="hlaska" id="hlaska">&nbsp;</div>
+    <div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap">
+      <button class="hlavni" id="btn-dal" style="display:none">Další úkol</button>
+      <button class="male tise" id="btn-opakovat" style="display:none">Zkusit znovu</button>
+    </div>
+  </div>
+  <div id="mise-konec-blok" class="karta" style="display:none">
+    <h2 id="mise-konec-nadpis"></h2>
+    <p id="mise-konec-text" style="font-size:20px"></p>
+    <button class="hlavni" id="btn-mise-konec">Zpět na okruh</button>
+  </div>
+</section>
+
+<!-- ======================= DIPLOM ======================= -->
+<section id="obr-diplom" class="obrazovka">
+  <div class="netisknout" style="text-align:center;margin-bottom:18px">
+    <h1>Zkoušku jsi zvládl(a)!</h1>
+    <p style="font-size:20px">Tvůj řidičák na myš je hotový.</p>
+    <button class="hlavni" id="btn-tisk">Vytisknout průkaz</button>
+    <button class="male tise" id="btn-diplom-zpet">Zpět na okruh</button>
+  </div>
+  <div class="prukaz" id="prukaz">
+    <div class="prukaz-hlava">
+      <div>
+        <div class="prukaz-titul">ŘIDIČSKÝ PRŮKAZ NA MYŠ</div>
+        <div class="prukaz-podtitul">Autoškola pro kurzor</div>
+      </div>
+      <div class="prukaz-foto">🖱️</div>
+    </div>
+    <div class="prukaz-radek"><span class="prukaz-popisek">Jméno držitele</span><span class="prukaz-hodnota" id="d-jmeno"></span></div>
+    <div class="prukaz-radek"><span class="prukaz-popisek">Kurz</span><span class="prukaz-hodnota">Autoškola pro kurzor, Informatika 4. třída</span></div>
+    <div class="prukaz-radek"><span class="prukaz-popisek">Zvládnuté zkoušky</span><span class="prukaz-hodnota">pohyb &middot; klik &middot; dvojklik &middot; tažení</span></div>
+    <div class="prukaz-radek"><span class="prukaz-popisek">Datum vydání</span><span class="prukaz-hodnota" id="d-datum"></span></div>
+    <div class="prukaz-paticka">
+      <div style="font-size:15px;color:var(--asfalt-svetly)">Platí na všech školních počítačích.</div>
+      <div class="prukaz-podpis">Mgr. Helena Gřivová</div>
+    </div>
+  </div>
+</section>
+
+</div>
+
+<script>
+"use strict";
+
+/* ===================================================================
+   ===== DATA HRY: zde učitel upravuje obsah =========================
+   Typy úkolů, které engine umí:
+     najezd   - najet kurzorem na terč a chvíli v něm zůstat
+     klik     - jedním kliknutím vybrat správnou položku
+     jedenklik- kliknout právě jednou (dvojklik je chyba)
+     dvojklik - otevřít položku dvojklikem
+     tahBox   - přetáhnout předmět do boxu
+     tahCara  - tažením nakreslit čáru mezi dvěma body
+     tahTrasa - jedním tahem projet všemi cíli
+     srovnani - porovnat jeden klik a dvojklik na stejné věci
+     otazka   - krátká psaná odpověď žáka
+   =================================================================== */
+
+const HRA = {
+  nazev: "Myší licence: Autoškola pro kurzor",
+  rocnik: "4. třída",
+  drzeniNaTerci: 400,      // ms, jak dlouho musí kurzor zůstat v terči
+  limitDvojkliku: 500,     // ms mezi dvěma kliky dvojkliku
+  tolerancePohybu: 14,     // px, o kolik se smí kurzor mezi kliky pohnout
+
+  mise: [
+    {
+      id: "m1",
+      nazev: "Najížděj",
+      popis: "Pohyb bez klikání",
+      uvod: "První zkouška: najeď kurzorem přesně na terč. Neklikej, jen zastav uvnitř kruhu.",
+      konec: "Pohyb ti jde! Kurzor poslouchá tvou ruku.",
+      ulohy: [
+        { id:"m1u1", typ:"najezd",
+          zadani:"Najeď na terč vlevo nahoře. Neklikej, jen v kruhu zastav.",
+          napoveda:"Zpomal a zastav přímo v kruhu.",
+          terce:[{x:20,y:24,r:64,cil:true}] },
+        { id:"m1u2", typ:"najezd",
+          zadani:"Teď najeď na terč vpravo dole.",
+          napoveda:"Sleduj špičku šipky, ne celou ruku.",
+          terce:[{x:80,y:76,r:64,cil:true}] },
+        { id:"m1u3", typ:"najezd",
+          zadani:"Najeď na terč uprostřed plochy.",
+          napoveda:"Jeď pomaleji, ať terč nepřejedeš.",
+          terce:[{x:50,y:50,r:56,cil:true}] },
+        { id:"m1u4", typ:"najezd",
+          zadani:"Najeď na terč, který je ze všech tří nejmenší.",
+          napoveda:"Menší terč potřebuje větší přesnost.",
+          terce:[{x:22,y:32,r:86},{x:52,y:70,r:58},{x:80,y:34,r:34,cil:true}] },
+        { id:"m1u5", typ:"najezd",
+          zadani:"Najeď postupně na oba terče. Nejdřív na jedničku, potom na dvojku.",
+          napoveda:"Nejdřív dokonči první terč, pak jeď na druhý.",
+          terce:[{x:24,y:64,r:60,poradi:1},{x:76,y:32,r:60,poradi:2}] }
+      ]
+    },
+
+    {
+      id: "m2",
+      nazev: "Vyber jedním kliknutím",
+      popis: "Přesný výběr myší",
+      uvod: "Druhá zkouška: mezi několika značkami klikni jen na tu správnou. Stačí jedno kliknutí.",
+      konec: "Výborně vybíráš! Přesně jeden klik na správné místo.",
+      ulohy: [
+        { id:"m2u1", typ:"klik",
+          zadani:"Klikni na značku STOP.",
+          napoveda:"Podívej se ještě jednou, čím se značky liší.",
+          vysvetleni:"STOP je jediná červená a má osm stran. Ostatní značky mají jiný tvar i barvu.",
+          polozky:[
+            {tvar:"trojuhelnikDeti", popis:"Pozor, děti"},
+            {tvar:"stop", popis:"STOP", cil:true},
+            {tvar:"modryKruh", popis:"Modrý kruh"},
+            {tvar:"zelenyCtverec", popis:"Zelený čtverec"}
+          ] },
+        { id:"m2u2", typ:"klik",
+          zadani:"Klikni na značku Pozor, děti.",
+          napoveda:"Podívej se ještě jednou, čím se značky liší.",
+          vysvetleni:"Pozor, děti je žlutý trojúhelník a jsou v něm dvě postavičky.",
+          polozky:[
+            {tvar:"parkoviste", popis:"Parkoviště"},
+            {tvar:"stop", popis:"STOP"},
+            {tvar:"trojuhelnikDeti", popis:"Pozor, děti", cil:true},
+            {tvar:"sipka", popis:"Směrová šipka"}
+          ] },
+        { id:"m2u3", typ:"klik",
+          zadani:"Klikni na nejmenší značku. Všechny jsou stejné, liší se jen velikostí.",
+          napoveda:"Podívej se ještě jednou, čím se značky liší.",
+          vysvetleni:"Všechny značky jsou stejné parkoviště. Nejmenší je ta úplně vpravo.",
+          polozky:[
+            {tvar:"parkoviste", popis:"Parkoviště", velikost:110},
+            {tvar:"parkoviste", popis:"Parkoviště", velikost:88},
+            {tvar:"parkoviste", popis:"Parkoviště", velikost:70},
+            {tvar:"parkoviste", popis:"Parkoviště", velikost:48, cil:true}
+          ],
+          bezMichani:true },
+        { id:"m2u4", typ:"klik",
+          zadani:"Klikni na ikonu koše. Tou se v počítači maže.",
+          napoveda:"Podívej se ještě jednou, čím se ikony liší.",
+          vysvetleni:"Koš maže. Disketa ukládá, tužka upravuje a lupa hledá.",
+          polozky:[
+            {tvar:"disketa", popis:"Uložit"},
+            {tvar:"kos", popis:"Smazat", cil:true},
+            {tvar:"tuzka", popis:"Upravit"},
+            {tvar:"lupa", popis:"Hledat"}
+          ] },
+        { id:"m2u5", typ:"jedenklik",
+          zadani:"Klikni jen jednou na tlačítko Start. Jedno kliknutí stačí.",
+          napoveda:"Klikni jednou a ruku hned uvolni.",
+          popisek:"Start", styl:"start" }
+      ]
+    },
+
+    {
+      id: "m3",
+      nazev: "Otevři dvojklikem",
+      popis: "Dvě rychlá kliknutí",
+      uvod: "Třetí zkouška je nejzrádnější: dvojklik. Dvě rychlá kliknutí za sebou, bez pohybu myší mezitím.",
+      konec: "Dvojklik zvládnutý! Teď víš, kdy stačí jeden klik a kdy dva.",
+      ulohy: [
+        { id:"m3u1", typ:"dvojklik",
+          zadani:"Otevři dvojklikem krabici s dárkem.",
+          polozky:[{ikona:"🎁", popis:"Dárek", cil:true, otevrena:"🎉"}] },
+        { id:"m3u2", typ:"dvojklik",
+          zadani:"Otevři dvojklikem složku s obrázky.",
+          polozky:[{ikona:"📁", popis:"Obrázky", cil:true, otevrena:"📂"}] },
+        { id:"m3u3", typ:"dvojklik",
+          zadani:"Otevři dvojklikem ikonu hry. Ostatních ikon si nevšímej.",
+          polozky:[
+            {ikona:"📄", popis:"Poznámky"},
+            {ikona:"🎮", popis:"Hra", cil:true, otevrena:"✨"},
+            {ikona:"🎵", popis:"Písničky"}
+          ],
+          bezMichani:true },
+        { id:"m3u4", typ:"jedenklik",
+          zadani:"Na tenhle knoflík stačí JEDEN klik, dvojklik ho rozbije. Klikni jednou.",
+          napoveda:"Klikni jednou a počkej.",
+          popisek:"Nezmáčkni dvakrát", styl:"knoflik" },
+        { id:"m3u5", typ:"otazka",
+          zadani:"Jak poznáš správný dvojklik?",
+          vysvetleni:"Dvojklik jsou dvě rychlá kliknutí za sebou, kurzor se mezi nimi skoro nehne." }
+      ]
+    },
+
+    {
+      id: "m4",
+      nazev: "Táhni bez puštění",
+      popis: "Stisknout, držet, pustit",
+      uvod: "Poslední zkouška: tažení. Stiskni tlačítko, drž ho a pusť až v cíli.",
+      konec: "Tažení zvládnuto! Teď umíš všechny čtyři operace.",
+      ulohy: [
+        { id:"m4u1", typ:"tahBox",
+          zadani:"Přetáhni kužel ze startu do vyznačeného boxu.",
+          napoveda:"Tlačítko pusť až přesně v boxu.",
+          predmet:{ikona:"🚧", x:18, y:50},
+          box:{x:73, y:50, w:150, h:150, popis:"sem patří kužel"} },
+        { id:"m4u2", typ:"tahCara",
+          zadani:"Nakresli tažením jednu rovnou čáru z bodu A do bodu B.",
+          napoveda:"Táhni pomalu, ať čára nepřeskočí.",
+          body:[{x:16,y:70,popis:"A"},{x:84,y:30,popis:"B"}] },
+        { id:"m4u3", typ:"tahTrasa",
+          zadani:"Propoj START se všemi třemi cíli jedním tahem. Tlačítko drž stisknuté až do posledního cíle.",
+          napoveda:"Tlačítko drž až do posledního cíle.",
+          start:{x:12,y:50},
+          cile:[{x:38,y:20,popis:"1"},{x:62,y:78,popis:"2"},{x:88,y:34,popis:"3"}] },
+        { id:"m4u4", typ:"srovnani",
+          zadani:"Nejdřív klikni na krabici jednou. Potom na ni klikni dvakrát rychle. Všimni si rozdílu.",
+          ikona:"📦", popis:"Krabice" }
+      ]
+    }
+  ],
+
+  zaverecna: {
+    id: "zk",
+    nazev: "Závěrečná zkouška",
+    popis: "Mix ze všech čtyř zkoušek",
+    uvod: "Poslední kolo před řidičákem. Čeká tě osm úkolů ze všech čtyř zkoušek namíchaných dohromady. Pravidla i nápovědy zůstávají stejné.",
+    konec: "Zkoušku jsi zvládl(a)! Tvůj řidičák na myš je hotový."
+  },
+
+  hlasky: {
+    klikPriNajezdu: "Tady stačí jen najet, klikat nemusíš.",
+    dvaKlikyMistoJednoho: "Tady stačí jedno kliknutí, ne dvě.",
+    dvojklikMistoJednoho: "Tady dvojklik nepotřebuješ, stačí jeden.",
+    jenJedenKlik: "To byl jen jeden klik, zkus dvakrát rychle za sebou.",
+    pohnutaRuka: "Ruka se ti při druhém kliku pohnula, zkus ji držet v klidu.",
+    jinaPolozka: "Otevři jen tu určenou položku, ne sousední.",
+    pustilPredcasne: "Tlačítko pusť až přesně v boxu.",
+    drzDoKonce: "Tlačítko drž až do posledního cíle.",
+    caraNesedi: "Čára musí začínat v bodě A a končit v bodě B.",
+    jedenKlikVysvetleni: "Jeden klik: vybral jsi.",
+    dvaKlikyVysvetleni: "Dva kliky: otevřel jsi."
+  },
+
+  pochvaly: ["Přesně tak!","Výborně!","Sedí to!","Skvělá práce!","Trefa!","To bylo přesné!","Jedeš!","Paráda!"]
+};
+
+/* ===================================================================
+   ===== ENGINE HRY: obsah se odsud needituje ========================
+   =================================================================== */
+
+const KLIC = "hra-mysi-licence-4-v1";
+
+const stav = {
+  jmeno: "",
+  hotoveMise: {},     // id mise -> true
+  zaverecnaHotova: false,
+  aktualniMise: null, // objekt mise (nebo sestavená závěrečná)
+  index: 0,
+  chyby: 0
+};
+
+const $ = (id) => document.getElementById(id);
+
+/* ---------- ukládání ---------- */
+function uloz(){
+  try{
+    localStorage.setItem(KLIC, JSON.stringify({
+      jmeno: stav.jmeno,
+      hotoveMise: stav.hotoveMise,
+      zaverecnaHotova: stav.zaverecnaHotova
+    }));
+  }catch(e){ /* soukromý režim prohlížeče, hra běží dál bez ukládání */ }
+}
+function nacti(){
+  try{
+    const d = JSON.parse(localStorage.getItem(KLIC) || "null");
+    if(d && d.jmeno){
+      stav.jmeno = d.jmeno;
+      stav.hotoveMise = d.hotoveMise || {};
+      stav.zaverecnaHotova = !!d.zaverecnaHotova;
+      return true;
+    }
+  }catch(e){}
+  return false;
+}
+
+/* ---------- obrazovky ---------- */
+function ukazObrazovku(id){
+  document.querySelectorAll(".obrazovka").forEach(o => o.classList.remove("aktivni"));
+  $(id).classList.add("aktivni");
+  window.scrollTo(0,0);
+}
+
+function nahodne(pole){ return pole[Math.floor(Math.random()*pole.length)]; }
+function zamichej(pole){
+  const p = pole.slice();
+  for(let i=p.length-1;i>0;i--){
+    const j = Math.floor(Math.random()*(i+1));
+    [p[i],p[j]] = [p[j],p[i]];
+  }
+  return p;
+}
+
+/* ---------- hub ---------- */
+function vykresliHub(){
+  $("hub-jmeno").textContent = stav.jmeno;
+
+  const razitka = $("hub-razitka");
+  razitka.innerHTML = "";
+  HRA.mise.forEach((m,i) => {
+    const d = document.createElement("span");
+    d.className = "razitko" + (stav.hotoveMise[m.id] ? " ziskane" : "");
+    d.textContent = stav.hotoveMise[m.id] ? "✓" : (i+1);
+    d.title = m.nazev;
+    razitka.appendChild(d);
+  });
+
+  const seznam = $("hub-mise");
+  seznam.innerHTML = "";
+
+  HRA.mise.forEach((m,i) => {
+    const hotova = !!stav.hotoveMise[m.id];
+    const b = document.createElement("button");
+    b.className = "mise-dlazdice" + (hotova ? " hotova" : "");
+    b.innerHTML =
+      '<span class="mise-cislo">Zkouška ' + (i+1) + '</span>' +
+      '<span class="mise-nazev"></span>' +
+      '<span class="mise-popis"></span>' +
+      '<span class="mise-stav"></span>';
+    b.querySelector(".mise-nazev").textContent = m.nazev;
+    b.querySelector(".mise-popis").textContent = m.popis;
+    b.querySelector(".mise-stav").textContent = hotova ? "✓ Splněno, můžeš si zopakovat" : "Pustit se do toho";
+    b.addEventListener("click", () => spustMisi(m));
+    seznam.appendChild(b);
+  });
+
+  const vseHotovo = HRA.mise.every(m => stav.hotoveMise[m.id]);
+  const z = document.createElement("button");
+  z.className = "mise-dlazdice" + (stav.zaverecnaHotova ? " hotova" : "");
+  z.disabled = !vseHotovo;
+  z.innerHTML =
+    '<span class="mise-cislo">Finále</span>' +
+    '<span class="mise-nazev"></span>' +
+    '<span class="mise-popis"></span>' +
+    '<span class="mise-stav"></span>';
+  z.querySelector(".mise-nazev").textContent = HRA.zaverecna.nazev;
+  z.querySelector(".mise-popis").textContent = HRA.zaverecna.popis;
+  z.querySelector(".mise-stav").textContent = stav.zaverecnaHotova
+    ? "✓ Řidičák je tvůj"
+    : (vseHotovo ? "Jdeme na zkoušku" : "Nejdřív splň všechny čtyři zkoušky");
+  z.addEventListener("click", () => spustMisi(sestavZaverecnou()));
+  seznam.appendChild(z);
+
+  if(stav.zaverecnaHotova){
+    const d = document.createElement("button");
+    d.className = "mise-dlazdice hotova";
+    d.innerHTML =
+      '<span class="mise-cislo">Odměna</span>' +
+      '<span class="mise-nazev">Řidičský průkaz na myš</span>' +
+      '<span class="mise-popis">Ukázat a vytisknout</span>' +
+      '<span class="mise-stav">Otevřít průkaz</span>';
+    d.addEventListener("click", ukazDiplom);
+    seznam.appendChild(d);
+  }
+
+  ukazObrazovku("obr-hub");
+}
+
+/* závěrečná zkouška: 2 náhodné úlohy z každé mise */
+function sestavZaverecnou(){
+  let vybrane = [];
+  HRA.mise.forEach(m => {
+    const kandidati = m.ulohy.filter(u => u.typ !== "otazka");
+    vybrane = vybrane.concat(zamichej(kandidati).slice(0,2));
+  });
+  return Object.assign({}, HRA.zaverecna, { ulohy: vybrane });
+}
+
+/* ---------- běh mise ---------- */
+function spustMisi(mise){
+  stav.aktualniMise = mise;
+  stav.index = 0;
+  $("mise-nazev").textContent = mise.nazev;
+  $("mise-uvod-text").textContent = mise.uvod;
+  $("mise-uvod-blok").style.display = "";
+  $("mise-hra").style.display = "none";
+  $("mise-konec-blok").style.display = "none";
+  ukazObrazovku("obr-mise");
+}
+
+function vykresliKroky(){
+  const k = $("mise-kroky");
+  k.innerHTML = "";
+  stav.aktualniMise.ulohy.forEach((u,i) => {
+    const d = document.createElement("div");
+    d.className = "krok" + (i < stav.index ? " hotovy" : (i === stav.index ? " aktivni" : ""));
+    k.appendChild(d);
+  });
+}
+
+function zpravaVychozi(){
+  hlaska("", "");
+}
+function hlaska(text, druh){
+  const h = $("hlaska");
+  h.className = "hlaska" + (druh ? " " + druh : "");
+  h.textContent = text || " ";
+}
+
+function ukazUlohu(){
+  const mise = stav.aktualniMise;
+  if(stav.index >= mise.ulohy.length){ dokonciMisi(); return; }
+
+  stav.chyby = 0;
+  const u = mise.ulohy[stav.index];
+  $("mise-uvod-blok").style.display = "none";
+  $("mise-konec-blok").style.display = "none";
+  $("mise-hra").style.display = "";
+  $("mise-zadani").textContent = u.zadani;
+  $("btn-dal").style.display = "none";
+  $("btn-opakovat").style.display = "none";
+  zpravaVychozi();
+  vykresliKroky();
+
+  const plocha = $("plocha");
+  uklidPlochy();
+  plocha.innerHTML = "";
+
+  const stavitel = STAVITELE[u.typ];
+  if(!stavitel){ hlaska("Neznámý typ úkolu: " + u.typ, "chyba"); return; }
+  stavitel(u, plocha);
+}
+
+function splneno(text){
+  uklidPlochy();
+  hlaska(text || nahodne(HRA.pochvaly), "spravne");
+  const b = $("btn-dal");
+  b.style.display = "";
+  b.textContent = (stav.index + 1 >= stav.aktualniMise.ulohy.length) ? "Dokončit zkoušku" : "Další úkol";
+  $("btn-opakovat").style.display = "none";
+}
+
+function chyba(text, druh){
+  stav.chyby++;
+  hlaska(text, druh || "chyba");
+}
+
+function dokonciMisi(){
+  const mise = stav.aktualniMise;
+  $("mise-hra").style.display = "none";
+  $("mise-konec-blok").style.display = "";
+  $("mise-konec-nadpis").textContent = "Zkouška splněna";
+  $("mise-konec-text").textContent = mise.konec;
+
+  if(mise.id === "zk"){
+    stav.zaverecnaHotova = true;
+    $("btn-mise-konec").textContent = "Převzít řidičák";
+  }else{
+    stav.hotoveMise[mise.id] = true;
+    $("btn-mise-konec").textContent = "Zpět na okruh";
+  }
+  uloz();
+}
+
+/* ---------- pomůcky pro plochu ---------- */
+let uklidiFn = null;
+function uklidPlochy(){
+  if(uklidiFn){ uklidiFn(); uklidiFn = null; }
+}
+function nastavUklid(fn){ uklidiFn = fn; }
+
+function pxX(plocha, procenta){ return plocha.clientWidth * procenta / 100; }
+function pxY(plocha, procenta){ return plocha.clientHeight * procenta / 100; }
+function pozicePointeru(plocha, e){
+  const r = plocha.getBoundingClientRect();
+  return { x: e.clientX - r.left, y: e.clientY - r.top };
+}
+function vzdalenost(ax, ay, bx, by){ return Math.hypot(ax-bx, ay-by); }
+
+/* ---------- tvary značek a ikon (bez externích souborů) ---------- */
+function svgObal(velikost, obsah){
+  return '<svg width="'+velikost+'" height="'+velikost+'" viewBox="0 0 100 100" aria-hidden="true">'+obsah+'</svg>';
+}
+const TVARY = {
+  stop: (v) => svgObal(v,
+    '<polygon points="30,4 70,4 96,30 96,70 70,96 30,96 4,70 4,30" fill="#e03131" stroke="#ffffff" stroke-width="6"/>' +
+    '<text x="50" y="60" text-anchor="middle" font-size="26" font-weight="bold" fill="#ffffff" font-family="system-ui,sans-serif">STOP</text>'),
+  trojuhelnikDeti: (v) => svgObal(v,
+    '<polygon points="50,6 96,90 4,90" fill="#f9ca24" stroke="#e03131" stroke-width="7"/>' +
+    '<circle cx="40" cy="48" r="6" fill="#2f3640"/><path d="M40 55 L40 72 M40 60 L32 68 M40 60 L48 66 M40 72 L34 84 M40 72 L46 84" stroke="#2f3640" stroke-width="4" fill="none" stroke-linecap="round"/>' +
+    '<circle cx="62" cy="52" r="5" fill="#2f3640"/><path d="M62 58 L62 72 M62 62 L55 68 M62 62 L69 68 M62 72 L57 83 M62 72 L67 83" stroke="#2f3640" stroke-width="4" fill="none" stroke-linecap="round"/>'),
+  modryKruh: (v) => svgObal(v,
+    '<circle cx="50" cy="50" r="45" fill="#1971c2" stroke="#ffffff" stroke-width="6"/>'),
+  zelenyCtverec: (v) => svgObal(v,
+    '<rect x="8" y="8" width="84" height="84" rx="8" fill="#22a06b" stroke="#ffffff" stroke-width="6"/>'),
+  parkoviste: (v) => svgObal(v,
+    '<rect x="6" y="6" width="88" height="88" rx="10" fill="#1971c2" stroke="#ffffff" stroke-width="6"/>' +
+    '<text x="50" y="72" text-anchor="middle" font-size="60" font-weight="bold" fill="#ffffff" font-family="system-ui,sans-serif">P</text>'),
+  sipka: (v) => svgObal(v,
+    '<circle cx="50" cy="50" r="45" fill="#1971c2" stroke="#ffffff" stroke-width="6"/>' +
+    '<path d="M50 78 L50 30 M50 26 L34 46 M50 26 L66 46" stroke="#ffffff" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'),
+  kos: (v) => svgObal(v,
+    '<path d="M22 30 L78 30 L72 92 L28 92 Z" fill="#8b95a1" stroke="#2f3640" stroke-width="5" stroke-linejoin="round"/>' +
+    '<rect x="14" y="20" width="72" height="12" rx="4" fill="#2f3640"/>' +
+    '<rect x="38" y="8" width="24" height="10" rx="3" fill="#2f3640"/>' +
+    '<path d="M40 44 L42 80 M58 44 L56 80" stroke="#2f3640" stroke-width="5" stroke-linecap="round"/>'),
+  disketa: (v) => svgObal(v,
+    '<rect x="10" y="10" width="80" height="80" rx="8" fill="#2f3640"/>' +
+    '<rect x="28" y="14" width="44" height="30" rx="3" fill="#f4f1ea"/>' +
+    '<rect x="56" y="18" width="12" height="22" rx="2" fill="#2f3640"/>' +
+    '<rect x="24" y="56" width="52" height="34" rx="3" fill="#f4f1ea"/>' +
+    '<path d="M32 66 H68 M32 76 H60" stroke="#8b95a1" stroke-width="4" stroke-linecap="round"/>'),
+  tuzka: (v) => svgObal(v,
+    '<path d="M20 82 L26 62 L70 18 L84 32 L40 76 Z" fill="#f9ca24" stroke="#2f3640" stroke-width="5" stroke-linejoin="round"/>' +
+    '<path d="M26 62 L40 76" stroke="#2f3640" stroke-width="5"/>' +
+    '<path d="M20 82 L32 78" stroke="#2f3640" stroke-width="5" stroke-linecap="round"/>' +
+    '<path d="M64 24 L78 38" stroke="#2f3640" stroke-width="5"/>'),
+  lupa: (v) => svgObal(v,
+    '<circle cx="42" cy="42" r="26" fill="#e3f0fb" stroke="#2f3640" stroke-width="7"/>' +
+    '<path d="M62 62 L88 88" stroke="#2f3640" stroke-width="10" stroke-linecap="round"/>')
+};
+
+/* ===================================================================
+   STAVITELÉ ÚKOLŮ
+   =================================================================== */
+const STAVITELE = {};
+
+/* ----- 1. najetí kurzorem na terč ----- */
+STAVITELE.najezd = function(u, plocha){
+  const terce = u.terce.map((def, i) => {
+    const el = document.createElement("div");
+    el.className = "terc";
+    el.style.left = def.x + "%";
+    el.style.top = def.y + "%";
+    el.style.width = def.r + "px";
+    el.style.height = def.r + "px";
+    const popisek = def.poradi ? String(def.poradi) : "";
+    el.innerHTML =
+      '<svg viewBox="0 0 100 100"><circle class="prsten" cx="50" cy="50" r="44" stroke-dasharray="276" stroke-dashoffset="276"/></svg>' +
+      '<span class="stred">' + popisek + '</span>';
+    plocha.appendChild(el);
+    return { def:def, el:el, prsten:el.querySelector(".prsten"), hotovy:false, index:i };
+  });
+
+  const potreba = u.terce.filter(t => t.cil || t.poradi).length || 1;
+  let dalsiPoradi = 1;
+  let aktivni = null, casovac = 0, prejeti = 0;
+
+  function jeSpravny(t){
+    if(t.def.poradi) return t.def.poradi === dalsiPoradi;
+    return !!t.def.cil;
+  }
+
+  function zrus(){
+    if(casovac){ clearTimeout(casovac); casovac = 0; }
+    if(aktivni){
+      aktivni.prsten.style.transition = "none";
+      aktivni.prsten.setAttribute("stroke-dashoffset", 276);
+      aktivni = null;
+    }
+  }
+
+  function zacni(t){
+    aktivni = t;
+    t.prsten.style.transition = "none";
+    t.prsten.setAttribute("stroke-dashoffset", 276);
+    t.prsten.getBoundingClientRect();  // vynutí překreslení, jinak přechod nezačne od nuly
+    t.prsten.style.transition = "stroke-dashoffset " + HRA.drzeniNaTerci + "ms linear";
+    t.prsten.setAttribute("stroke-dashoffset", 0);
+    casovac = setTimeout(() => {
+      zrus();
+      t.hotovy = true;
+      t.el.classList.add("hotovy");
+      t.el.querySelector(".stred").textContent = "✓";
+      if(t.def.poradi) dalsiPoradi++;
+      if(terce.filter(x => x.hotovy).length >= potreba) splneno();
+      else hlaska("První terč máš. Teď na dvojku.", "info");
+    }, HRA.drzeniNaTerci);
+  }
+
+  function pohyb(e){
+    const p = pozicePointeru(plocha, e);
+    let nad = null;
+    for(const t of terce){
+      if(t.hotovy) continue;
+      const cx = pxX(plocha, t.def.x), cy = pxY(plocha, t.def.y);
+      if(vzdalenost(p.x, p.y, cx, cy) <= t.def.r/2){ nad = t; break; }
+    }
+    if(nad === aktivni) return;
+
+    if(aktivni && !nad){
+      prejeti++;
+      zrus();
+      if(prejeti >= 2 && u.napoveda) hlaska(u.napoveda, "info");
+      return;
+    }
+    zrus();
+    if(nad){
+      if(!jeSpravny(nad)){
+        hlaska(u.napoveda || "Zkus jiný terč.", "info");
+        return;
+      }
+      zacni(nad);
+    }
+  }
+
+  function klikNaploso(){ hlaska(HRA.hlasky.klikPriNajezdu, "info"); }
+
+  plocha.addEventListener("pointermove", pohyb);
+  plocha.addEventListener("pointerleave", zrus);
+  plocha.addEventListener("click", klikNaploso);
+  nastavUklid(() => {
+    zrus();
+    plocha.removeEventListener("pointermove", pohyb);
+    plocha.removeEventListener("pointerleave", zrus);
+    plocha.removeEventListener("click", klikNaploso);
+  });
+};
+
+/* ----- 2. výběr jedním kliknutím ----- */
+STAVITELE.klik = function(u, plocha){
+  const obal = document.createElement("div");
+  obal.className = "polozky";
+  plocha.appendChild(obal);
+
+  const seznam = u.bezMichani ? u.polozky.slice() : zamichej(u.polozky);
+  let posledniKlik = 0;
+  let hotovo = false;
+
+  seznam.forEach(def => {
+    const b = document.createElement("button");
+    b.className = "polozka";
+    b.type = "button";
+    const v = def.velikost || 96;
+    b.innerHTML = TVARY[def.tvar](v);
+    const p = document.createElement("span");
+    p.textContent = def.popis;
+    b.appendChild(p);
+    b.addEventListener("click", () => {
+      if(hotovo) return;
+      const ted = performance.now();
+      if(ted - posledniKlik < HRA.limitDvojkliku){
+        posledniKlik = ted;
+        hlaska(HRA.hlasky.dvaKlikyMistoJednoho, "info");
+        return;
+      }
+      posledniKlik = ted;
+
+      if(def.cil){
+        hotovo = true;
+        b.classList.add("zvyraznena");
+        splneno();
+      }else{
+        b.classList.add("spatna");
+        setTimeout(() => b.classList.remove("spatna"), 700);
+        chyba(u.napoveda || "Zkus to ještě jednou.");
+        if(stav.chyby >= 2){
+          const spravny = Array.from(obal.children)[seznam.findIndex(x => x.cil)];
+          if(spravny) spravny.classList.add("zvyraznena");
+          hlaska(u.vysvetleni || "Tohle je ta správná.", "info");
+        }
+      }
+    });
+    obal.appendChild(b);
+  });
+};
+
+/* ----- 2b/3b. právě jeden klik (dvojklik je chyba) ----- */
+STAVITELE.jedenklik = function(u, plocha){
+  const obal = document.createElement("div");
+  obal.className = "polozky";
+  plocha.appendChild(obal);
+
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = u.styl === "knoflik" ? "tlacitko-knoflik" : "tlacitko-start";
+  b.textContent = u.popisek || "Klikni";
+  obal.appendChild(b);
+
+  let cekani = 0, pocetKliku = 0, hotovo = false;
+
+  b.addEventListener("click", () => {
+    if(hotovo) return;
+    pocetKliku++;
+    if(pocetKliku === 1){
+      hlaska("Držím palce, počkej chvilku...", "info");
+      cekani = setTimeout(() => {
+        hotovo = true;
+        splneno();
+      }, HRA.limitDvojkliku + 120);
+    }else{
+      clearTimeout(cekani);
+      pocetKliku = 0;
+      chyba(u.styl === "knoflik" ? HRA.hlasky.dvojklikMistoJednoho : HRA.hlasky.dvaKlikyMistoJednoho);
+      const o = $("btn-opakovat");
+      o.style.display = "";
+      o.onclick = () => { o.style.display = "none"; hlaska(u.napoveda || "Klikni jednou.", "info"); };
+    }
+  });
+
+  nastavUklid(() => clearTimeout(cekani));
+};
+
+/* ----- 3. dvojklik ----- */
+STAVITELE.dvojklik = function(u, plocha){
+  const obal = document.createElement("div");
+  obal.className = "polozky";
+  plocha.appendChild(obal);
+
+  const seznam = u.bezMichani ? u.polozky.slice() : zamichej(u.polozky);
+  let prvni = null, cekani = 0, hotovo = false;
+
+  function resetPrvni(){
+    if(cekani){ clearTimeout(cekani); cekani = 0; }
+    prvni = null;
+  }
+
+  seznam.forEach(def => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "polozka";
+    b.innerHTML = '<span class="ikona-emoji">' + def.ikona + '</span>';
+    const p = document.createElement("span");
+    p.textContent = def.popis;
+    b.appendChild(p);
+
+    b.addEventListener("pointerdown", (e) => {
+      if(hotovo) return;
+      const ted = performance.now();
+
+      if(!def.cil){
+        resetPrvni();
+        chyba(HRA.hlasky.jinaPolozka);
+        return;
+      }
+
+      if(prvni && ted - prvni.cas <= HRA.limitDvojkliku){
+        const posun = vzdalenost(e.clientX, e.clientY, prvni.x, prvni.y);
+        resetPrvni();
+        if(posun > HRA.tolerancePohybu){
+          chyba(HRA.hlasky.pohnutaRuka);
+          return;
+        }
+        hotovo = true;
+        b.classList.add("otevrena");
+        if(def.otevrena) b.querySelector(".ikona-emoji").textContent = def.otevrena;
+        splneno("Otevřeno! Dvojklik se povedl.");
+        return;
+      }
+
+      prvni = { cas: ted, x: e.clientX, y: e.clientY };
+      cekani = setTimeout(() => {
+        prvni = null;
+        if(!hotovo) chyba(HRA.hlasky.jenJedenKlik);
+      }, HRA.limitDvojkliku + 200);
+    });
+
+    obal.appendChild(b);
+  });
+
+  nastavUklid(resetPrvni);
+};
+
+/* ----- 3c. psaná odpověď ----- */
+STAVITELE.otazka = function(u, plocha){
+  plocha.style.height = "auto";
+  const blok = document.createElement("div");
+  blok.className = "otazka-blok";
+  blok.innerHTML =
+    '<p style="font-size:19px">Napiš vlastními slovy krátkou odpověď. Nic se nehodnotí, jde o to si to promyslet.</p>';
+  const ta = document.createElement("textarea");
+  ta.setAttribute("aria-label", u.zadani);
+  ta.placeholder = "Sem napiš svou odpověď.";
+  blok.appendChild(ta);
+  const b = document.createElement("button");
+  b.className = "hlavni";
+  b.style.marginTop = "12px";
+  b.textContent = "Odeslat odpověď";
+  blok.appendChild(b);
+  plocha.appendChild(blok);
+
+  b.addEventListener("click", () => {
+    if(ta.value.trim().length < 2){
+      hlaska("Napiš aspoň pár slov.", "info");
+      return;
+    }
+    b.disabled = true;
+    ta.disabled = true;
+    splneno("Díky za odpověď. " + u.vysvetleni);
+  });
+
+  nastavUklid(() => { plocha.style.height = ""; });
+};
+
+/* ----- 4a. tažení předmětu do boxu ----- */
+STAVITELE.tahBox = function(u, plocha){
+  const box = document.createElement("div");
+  box.className = "cilovy-box";
+  box.style.left = u.box.x + "%";
+  box.style.top = u.box.y + "%";
+  box.style.width = u.box.w + "px";
+  box.style.height = u.box.h + "px";
+  box.textContent = u.box.popis;
+  plocha.appendChild(box);
+
+  const kuzel = document.createElement("div");
+  kuzel.className = "tahatko";
+  kuzel.style.left = u.predmet.x + "%";
+  kuzel.style.top = u.predmet.y + "%";
+  kuzel.innerHTML = '<span class="ikona-emoji">' + u.predmet.ikona + '</span>';
+  plocha.appendChild(kuzel);
+
+  let tahne = false, hotovo = false;
+
+  function dolu(e){
+    if(hotovo) return;
+    tahne = true;
+    kuzel.classList.add("tazeno");
+    kuzel.setPointerCapture(e.pointerId);
+    hlaska("Drž tlačítko stisknuté a jeď do boxu.", "info");
+  }
+  function pohyb(e){
+    if(!tahne) return;
+    const p = pozicePointeru(plocha, e);
+    kuzel.style.left = (p.x / plocha.clientWidth * 100) + "%";
+    kuzel.style.top = (p.y / plocha.clientHeight * 100) + "%";
+  }
+  function nahoru(e){
+    if(!tahne) return;
+    tahne = false;
+    kuzel.classList.remove("tazeno");
+    const p = pozicePointeru(plocha, e);
+    const bx = pxX(plocha, u.box.x), by = pxY(plocha, u.box.y);
+    const uvnitr = Math.abs(p.x - bx) <= u.box.w/2 && Math.abs(p.y - by) <= u.box.h/2;
+    if(uvnitr){
+      hotovo = true;
+      box.classList.add("trefeno");
+      kuzel.style.left = u.box.x + "%";
+      kuzel.style.top = u.box.y + "%";
+      splneno("Kužel je v boxu. Tažení sedí!");
+    }else{
+      chyba(HRA.hlasky.pustilPredcasne);
+      kuzel.style.left = u.predmet.x + "%";
+      kuzel.style.top = u.predmet.y + "%";
+    }
+  }
+
+  kuzel.addEventListener("pointerdown", dolu);
+  kuzel.addEventListener("pointermove", pohyb);
+  kuzel.addEventListener("pointerup", nahoru);
+  kuzel.addEventListener("pointercancel", nahoru);
+};
+
+/* ----- 4b. tažením nakreslit čáru mezi dvěma body ----- */
+STAVITELE.tahCara = function(u, plocha){
+  const svg = document.createElementNS("http://www.w3.org/2000/svg","svg");
+  svg.setAttribute("class","kresba");
+  const cara = document.createElementNS("http://www.w3.org/2000/svg","path");
+  svg.appendChild(cara);
+  plocha.appendChild(svg);
+
+  const body = u.body.map(def => {
+    const el = document.createElement("div");
+    el.className = "bod";
+    el.style.left = def.x + "%";
+    el.style.top = def.y + "%";
+    el.textContent = def.popis;
+    plocha.appendChild(el);
+    return { def:def, el:el };
+  });
+
+  let kresli = false, hotovo = false, d = "";
+
+  function bliz(p, def){
+    return vzdalenost(p.x, p.y, pxX(plocha, def.x), pxY(plocha, def.y)) <= 46;
+  }
+
+  function dolu(e){
+    if(hotovo) return;
+    const p = pozicePointeru(plocha, e);
+    if(!bliz(p, body[0].def)){
+      hlaska("Začni v bodě A. Stiskni tlačítko přímo na něm.", "info");
+      return;
+    }
+    kresli = true;
+    d = "M " + p.x + " " + p.y;
+    cara.setAttribute("d", d);
+    plocha.setPointerCapture(e.pointerId);
+  }
+  function pohyb(e){
+    if(!kresli) return;
+    const p = pozicePointeru(plocha, e);
+    d += " L " + p.x + " " + p.y;
+    cara.setAttribute("d", d);
+  }
+  function nahoru(e){
+    if(!kresli) return;
+    kresli = false;
+    const p = pozicePointeru(plocha, e);
+    if(bliz(p, body[1].def)){
+      hotovo = true;
+      body.forEach(b => b.el.classList.add("projety"));
+      splneno("Čára spojuje oba body. Přesné!");
+    }else{
+      chyba(u.napoveda || HRA.hlasky.caraNesedi);
+      d = "";
+      cara.setAttribute("d", "");
+    }
+  }
+
+  plocha.addEventListener("pointerdown", dolu);
+  plocha.addEventListener("pointermove", pohyb);
+  plocha.addEventListener("pointerup", nahoru);
+  plocha.addEventListener("pointercancel", nahoru);
+  nastavUklid(() => {
+    plocha.removeEventListener("pointerdown", dolu);
+    plocha.removeEventListener("pointermove", pohyb);
+    plocha.removeEventListener("pointerup", nahoru);
+    plocha.removeEventListener("pointercancel", nahoru);
+  });
+};
+
+/* ----- 4c. jedním tahem přes všechny cíle ----- */
+STAVITELE.tahTrasa = function(u, plocha){
+  const svg = document.createElementNS("http://www.w3.org/2000/svg","svg");
+  svg.setAttribute("class","kresba");
+  const cara = document.createElementNS("http://www.w3.org/2000/svg","path");
+  svg.appendChild(cara);
+  plocha.appendChild(svg);
+
+  const start = document.createElement("div");
+  start.className = "bod start";
+  start.style.left = u.start.x + "%";
+  start.style.top = u.start.y + "%";
+  start.textContent = "START";
+  plocha.appendChild(start);
+
+  const cile = u.cile.map(def => {
+    const el = document.createElement("div");
+    el.className = "bod";
+    el.style.left = def.x + "%";
+    el.style.top = def.y + "%";
+    el.textContent = def.popis;
+    plocha.appendChild(el);
+    return { def:def, el:el, projety:false };
+  });
+
+  let kresli = false, hotovo = false, d = "";
+
+  function reset(){
+    d = "";
+    cara.setAttribute("d","");
+    cile.forEach(c => { c.projety = false; c.el.classList.remove("projety"); });
+  }
+
+  function dolu(e){
+    if(hotovo) return;
+    const p = pozicePointeru(plocha, e);
+    if(vzdalenost(p.x, p.y, pxX(plocha,u.start.x), pxY(plocha,u.start.y)) > 50){
+      hlaska("Začni na značce START. Stiskni tlačítko přímo na ní.", "info");
+      return;
+    }
+    reset();
+    kresli = true;
+    d = "M " + p.x + " " + p.y;
+    cara.setAttribute("d", d);
+    plocha.setPointerCapture(e.pointerId);
+    hlaska("Držíš. Teď projeď všemi třemi cíli.", "info");
+  }
+  function pohyb(e){
+    if(!kresli) return;
+    const p = pozicePointeru(plocha, e);
+    d += " L " + p.x + " " + p.y;
+    cara.setAttribute("d", d);
+    cile.forEach(c => {
+      if(c.projety) return;
+      if(vzdalenost(p.x, p.y, pxX(plocha,c.def.x), pxY(plocha,c.def.y)) <= 40){
+        c.projety = true;
+        c.el.classList.add("projety");
+      }
+    });
+  }
+  function nahoru(){
+    if(!kresli) return;
+    kresli = false;
+    if(cile.every(c => c.projety)){
+      hotovo = true;
+      splneno("Jedním tahem přes všechny cíle. Skvěle!");
+    }else{
+      chyba(HRA.hlasky.drzDoKonce);
+      reset();
+    }
+  }
+
+  plocha.addEventListener("pointerdown", dolu);
+  plocha.addEventListener("pointermove", pohyb);
+  plocha.addEventListener("pointerup", nahoru);
+  plocha.addEventListener("pointercancel", nahoru);
+  nastavUklid(() => {
+    plocha.removeEventListener("pointerdown", dolu);
+    plocha.removeEventListener("pointermove", pohyb);
+    plocha.removeEventListener("pointerup", nahoru);
+    plocha.removeEventListener("pointercancel", nahoru);
+  });
+};
+
+/* ----- 4d. srovnání jednoho kliku a dvojkliku ----- */
+STAVITELE.srovnani = function(u, plocha){
+  const obal = document.createElement("div");
+  obal.className = "polozky";
+  obal.style.flexDirection = "column";
+  plocha.appendChild(obal);
+
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "polozka";
+  b.innerHTML = '<span class="ikona-emoji">' + u.ikona + '</span>';
+  const p = document.createElement("span");
+  p.textContent = u.popis;
+  b.appendChild(p);
+  obal.appendChild(b);
+
+  const tabule = document.createElement("div");
+  tabule.style.cssText = "font-size:19px;font-weight:700;min-height:32px;text-align:center";
+  tabule.textContent = "Zatím se nestalo nic. Zkus jeden klik.";
+  obal.appendChild(tabule);
+
+  let faze = 1;            // 1 = čeká se jeden klik, 2 = čeká se dvojklik
+  let prvni = null, cekani = 0, hotovo = false;
+
+  b.addEventListener("pointerdown", (e) => {
+    if(hotovo) return;
+    const ted = performance.now();
+
+    if(prvni && ted - prvni.cas <= HRA.limitDvojkliku &&
+       vzdalenost(e.clientX, e.clientY, prvni.x, prvni.y) <= HRA.tolerancePohybu){
+      clearTimeout(cekani);
+      prvni = null;
+      b.classList.remove("zvyraznena");
+      b.classList.add("otevrena");
+      tabule.textContent = HRA.hlasky.dvaKlikyVysvetleni;
+      if(faze === 2){
+        hotovo = true;
+        splneno("Jeden klik vybírá, dva kliky otevírají. Přesně tak to je.");
+      }else{
+        hlaska("Tohle byl dvojklik. Nejdřív ale zkus jeden samotný klik.", "info");
+      }
+      return;
+    }
+
+    prvni = { cas: ted, x: e.clientX, y: e.clientY };
+    cekani = setTimeout(() => {
+      prvni = null;
+      if(hotovo) return;
+      b.classList.remove("otevrena");
+      b.classList.add("zvyraznena");
+      tabule.textContent = HRA.hlasky.jedenKlikVysvetleni;
+      if(faze === 1){
+        faze = 2;
+        hlaska("Vidíš rozdíl? Teď na krabici klikni dvakrát rychle za sebou.", "info");
+      }
+    }, HRA.limitDvojkliku + 120);
+  });
+
+  nastavUklid(() => clearTimeout(cekani));
+};
+
+/* ===================================================================
+   DIPLOM
+   =================================================================== */
+function ukazDiplom(){
+  $("d-jmeno").textContent = stav.jmeno;
+  const dnes = new Date();
+  $("d-datum").textContent = dnes.getDate() + ". " + (dnes.getMonth()+1) + ". " + dnes.getFullYear();
+  ukazObrazovku("obr-diplom");
+}
+
+/* ===================================================================
+   OBSLUHA TLAČÍTEK
+   =================================================================== */
+$("btn-start").addEventListener("click", () => {
+  const j = $("vstup-jmeno").value.trim();
+  if(j.length < 2){
+    const h = $("hlaska-uvod");
+    h.style.display = "";
+    h.className = "hlaska info";
+    h.textContent = "Napiš svoje jméno, bude na řidičáku.";
+    return;
+  }
+  stav.jmeno = j;
+  uloz();
+  vykresliHub();
+});
+$("vstup-jmeno").addEventListener("keydown", (e) => {
+  if(e.key === "Enter") $("btn-start").click();
+});
+
+$("btn-mise-start").addEventListener("click", () => {
+  stav.index = 0;
+  ukazUlohu();
+});
+
+$("btn-dal").addEventListener("click", () => {
+  stav.index++;
+  ukazUlohu();
+});
+
+$("btn-zpet").addEventListener("click", () => {
+  uklidPlochy();
+  vykresliHub();
+});
+
+$("btn-mise-konec").addEventListener("click", () => {
+  if(stav.aktualniMise && stav.aktualniMise.id === "zk") ukazDiplom();
+  else vykresliHub();
+});
+
+$("btn-diplom-zpet").addEventListener("click", vykresliHub);
+$("btn-tisk").addEventListener("click", () => window.print());
+
+$("btn-znovu").addEventListener("click", () => {
+  if(!confirm("Opravdu chceš začít úplně znovu? Všechna razítka se smažou.")) return;
+  try{ localStorage.removeItem(KLIC); }catch(e){}
+  stav.jmeno = "";
+  stav.hotoveMise = {};
+  stav.zaverecnaHotova = false;
+  $("vstup-jmeno").value = "";
+  $("hlaska-uvod").style.display = "none";
+  ukazObrazovku("obr-uvod");
+});
+
+/* ===================================================================
+   START
+   =================================================================== */
+if(nacti()){
+  $("vstup-jmeno").value = stav.jmeno;
+  vykresliHub();
+}
+</script>
+</body>
+</html>
